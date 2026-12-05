@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>오늘의 운동</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#222; --sub:#777; --accent:#2f7d5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 16px 4px; }
+  h1 { margin:0; font-size:22px; }
+  .filters { position:sticky; top:0; background:var(--bg); padding:8px 16px 10px; z-index:5; }
+  .row { display:flex; gap:6px; overflow-x:auto; padding:3px 0; scrollbar-width:none; }
+  .row::-webkit-scrollbar { display:none; }
+  .chip { flex:none; border:1px solid #ddd; background:#fff; border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer; color:var(--ink); }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .random { display:block; margin:4px 16px 14px; width:calc(100% - 32px); padding:12px; border:0; border-radius:12px; background:var(--ink); color:#fff; font-size:15px; cursor:pointer; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:12px; padding:0 16px 32px; }
+  .card { background:var(--card); border-radius:12px; overflow:hidden; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .thumb { position:relative; aspect-ratio:16/9; background:#ddd; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .dur { position:absolute; right:6px; bottom:6px; background:rgba(0,0,0,.75); color:#fff; font-size:12px; padding:2px 6px; border-radius:4px; }
+  .info { padding:8px 10px 10px; }
+  .title { font-size:14px; line-height:1.35; margin:0 0 6px; }
+  .tags { font-size:12px; color:var(--sub); }
+  .empty { grid-column:1/-1; padding:40px 0; text-align:center; color:var(--sub); }
+  .player { position:fixed; inset:0; background:rgba(0,0,0,.94); display:none; flex-direction:column; justify-content:center; z-index:10; }
+  .player.open { display:flex; }
+  .player iframe { width:100%; aspect-ratio:16/9; border:0; }
+  .pbar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 16px; color:#fff; font-size:14px; }
+  .pbar a { color:#9fd8bd; white-space:nowrap; }
+  .close { position:absolute; top:10px; right:14px; background:none; border:0; color:#fff; font-size:30px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<header><h1>오늘의 운동</h1></header>
+
+<div class="filters">
+  <div class="row" id="f-part"></div>
+  <div class="row" id="f-time"></div>
+  <div class="row" id="f-level"></div>
+</div>
+
+<button class="random" id="random">🎲 오늘 뭐 하지?</button>
+<div class="grid" id="grid"></div>
+
+<div class="player" id="player">
+  <button class="close" id="close" aria-label="닫기">×</button>
+  <iframe id="frame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+  <div class="pbar">
+    <span id="ptitle"></span>
+    <a id="plink" target="_blank" rel="noopener">유튜브에서 열기</a>
+  </div>
+</div>
+
+<script>
+// ▼ 영상 추가는 여기에 한 줄씩 (id = 유튜브 주소의 v= 뒤 11자리)
+const VIDEOS = [
+  { id:"7ZJ0mBlDHMY", title:"완전 초보 7분 복근",            ch:"MadFit",   part:"복근",     min:7,  level:"쉬움" },
+  { id:"a44wufTHP20", title:"코어 초보 하루 10분 루틴",       ch:"",         part:"복근",     min:10, level:"쉬움" },
+  { id:"xWxiMgeIGtU", title:"초보용 10분 하체 루틴",          ch:"한혜진",    part:"하체",     min:10, level:"쉬움" },
+  { id:"DWYDL-WxF1U", title:"스쿼트 10가지로 10분 하체",      ch:"",         part:"하체",     min:10, level:"보통" },
+  { id:"8a9M0lNY37s", title:"변형 스쿼트 10분",               ch:"",         part:"하체",     min:10, level:"보통" },
+  { id:"rmJ4S_Ws75c", title:"층간소음 없는 10분 전신",        ch:"블루그레인", part:"전신",     min:10, level:"쉬움" },
+  { id:"xCSaHRtgw1w", title:"완전 초보 15분 전신 (점프 없음)", ch:"MadFit",   part:"전신",     min:15, level:"쉬움" },
+  { id:"9PCGvkXV-Bo", title:"좁은 공간 15분 전신 (점프 없음)", ch:"MadFit",   part:"전신",     min:15, level:"보통" },
+  { id:"PqqJBaE4srs", title:"점프 없는 10분 유산소",          ch:"MadFit",   part:"유산소",   min:10, level:"보통" },
+  { id:"cJ-xVOB6tIA", title:"10분 땀빼기 유산소 (점프 없음)",  ch:"MadFit",   part:"유산소",   min:10, level:"보통" },
+  { id:"zm8Z-63UoTo", title:"15분 댄스 유산소",               ch:"MadFit",   part:"유산소",   min:15, level:"보통" },
+  { id:"itJE4neqDJw", title:"12분 매일 전신 스트레칭",        ch:"MadFit",   part:"스트레칭", min:12, level:"쉬움" },
+  { id:"RKYhcPV2dbA", title:"매일 하는 필수 스트레칭 7가지",   ch:"MadFit",   part:"스트레칭", min:12, level:"쉬움" },
+];
+
+const FILTERS = {
+  part:  ["전체","전신","복근","하체","유산소","스트레칭"],
+  time:  ["전체","10분 이하","15분 이하"],
+  level: ["전체","쉬움","보통"],
+};
+const state = { part:"전체", time:"전체", level:"전체" };
+
+function matches(v) {
+  if (state.part !== "전체" && v.part !== state.part) return false;
+  if (state.level !== "전체" && v.level !== state.level) return false;
+  if (state.time === "10분 이하" && v.min > 10) return false;
+  if (state.time === "15분 이하" && v.min > 15) return false;
+  return true;
+}
+
+function renderFilters() {
+  for (const key in FILTERS) {
+    const row = document.getElementById("f-" + key);
+    row.innerHTML = "";
+    FILTERS[key].forEach(label => {
+      const b = document.createElement("button");
+      b.className = "chip" + (state[key] === label ? " on" : "");
+      b.textContent = label;
+      b.onclick = () => { state[key] = label; renderFilters(); renderGrid(); };
+      row.appendChild(b);
+    });
+  }
+}
+
+function renderGrid() {
+  const grid = document.getElementById("grid");
+  const list = VIDEOS.filter(matches);
+  grid.innerHTML = list.length ? "" : '<div class="empty">조건에 맞는 영상이 없어요</div>';
+  list.forEach(v => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="thumb">
+        <img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy">
+        <span class="dur">약 ${v.min}분</span>
+      </div>
+      <div class="info">
+        <p class="title">${v.title}</p>
+        <div class="tags">${v.part} · ${v.level}${v.ch ? " · " + v.ch : ""}</div>
+      </div>`;
+    card.onclick = () => play(v);
+    grid.appendChild(card);
+  });
+}
+
+function play(v) {
+  document.getElementById("frame").src =
+    `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0`;
+  document.getElementById("ptitle").textContent = v.title;
+  document.getElementById("plink").href = `https://www.youtube.com/watch?v=${v.id}`;
+  document.getElementById("player").classList.add("open");
+}
+
+function closePlayer() {
+  document.getElementById("frame").src = "";
+  document.getElementById("player").classList.remove("open");
+}
+
+document.getElementById("close").onclick = closePlayer;
+document.getElementById("random").onclick = () => {
+  const list = VIDEOS.filter(matches);
+  if (list.length) play(list[Math.floor(Math.random() * list.length)]);
+};
+
+renderFilters();
+renderGrid();
+</script>
+</body>
+</html>  
