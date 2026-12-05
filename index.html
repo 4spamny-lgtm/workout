@@ -42,10 +42,12 @@
   .player.open { display:flex; }
   .ptop { position:absolute; top:0; left:0; right:0; padding:14px 16px; }
   .back { background:rgba(255,255,255,.15); border:0; color:#fff; font-size:17px; padding:10px 16px; border-radius:10px; cursor:pointer; }
-  .player iframe { width:100%; max-width:1100px; aspect-ratio:16/9; border:0; }
-  .player.vertical iframe { width:auto; height:72vh; max-width:100%; aspect-ratio:9/16; }
+  .player iframe, #frame { width:100%; height:auto; max-width:1100px; aspect-ratio:16/9; border:0; }
+  .player.vertical iframe, .player.vertical #frame { width:auto; height:72vh; max-width:100%; aspect-ratio:9/16; }
   .pbottom { padding:14px 16px; color:#fff; text-align:center; }
   #ptitle { font-size:16px; margin-bottom:12px; }
+  .pbtns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .pbtn { background:rgba(255,255,255,.15); color:#fff; border:0; padding:11px 18px; border-radius:10px; font-size:15px; cursor:pointer; }
   .applink { display:inline-block; background:#fff; color:#111; text-decoration:none; padding:11px 18px; border-radius:10px; font-size:15px; }
 
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
@@ -87,10 +89,13 @@
 
 <div class="player" id="player">
   <div class="ptop"><button class="back" id="back">← 목록으로</button></div>
-  <iframe id="frame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+  <div id="frame"></div>
   <div class="pbottom">
     <div id="ptitle"></div>
-    <a class="applink" id="plink">유튜브 앱에서 보기</a>
+    <div class="pbtns">
+      <button class="pbtn" id="ccBtn">자막 꺼짐</button>
+      <a class="applink" id="plink">유튜브 앱에서 보기</a>
+    </div>
   </div>
 </div>
 
@@ -128,7 +133,7 @@ const TIME = ["전체","쇼츠","10분 이하","20분 이하","20분 넘게"];
 const LEVELS = ["쉬움","보통","어려움"];
 const state = { part:"전체", time:"전체", level:"전체" };
 const $ = id => document.getElementById(id);
-const player = $("player"), frame = $("frame"), grid = $("grid"), bar = $("bar"), foot = $("foot");
+const player = $("player"), grid = $("grid"), bar = $("bar"), foot = $("foot");
 
 function getId(s) {
   const m = String(s).match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);
@@ -411,16 +416,59 @@ $("editBtn").onclick = () => {
   $("editBtn").textContent = on ? "완료" : "편집";
 };
 
-// ── 재생 ──
+// ── 재생 (유튜브 플레이어 + 자막 끄기) ──
+let yt = null, apiReady = false, pending = null;
+let ccOn = read("cc") === "on";
+
+function applyCC() {
+  if (!yt) return;
+  try {
+    if (ccOn) yt.loadModule("captions");
+    else { yt.unloadModule("captions"); yt.unloadModule("cc"); }
+  } catch (e) {}
+}
+function updateCCBtn() { $("ccBtn").textContent = ccOn ? "자막 켜짐" : "자막 꺼짐"; }
+$("ccBtn").onclick = () => {
+  ccOn = !ccOn;
+  store("cc", ccOn ? "on" : "off");
+  updateCCBtn(); applyCC();
+};
+
+function loadVideo(id) {
+  if (yt) { yt.loadVideoById(id); return; }
+  if (!apiReady) { pending = id; return; }
+  yt = new YT.Player("frame", {
+    videoId: id,
+    width: "100%", height: "100%",
+    playerVars: { autoplay:1, playsinline:1, rel:0, cc_load_policy: ccOn ? 1 : 0 },
+    events: {
+      onReady: e => { e.target.playVideo(); applyCC(); },
+      onStateChange: e => { if (e.data === 1) { applyCC(); setTimeout(applyCC, 800); } },
+    },
+  });
+}
+window.onYouTubeIframeAPIReady = () => {
+  apiReady = true;
+  if (pending) { const id = pending; pending = null; loadVideo(id); }
+};
+const ytScript = document.createElement("script");
+ytScript.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(ytScript);
+
 function play(v) {
-  frame.src = `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0`;
   player.classList.toggle("vertical", v.short);
   $("ptitle").textContent = v.title;
   $("plink").href = v.short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`;
+  updateCCBtn();
   player.classList.add("open");
   history.pushState({ player:true }, "");
+  loadVideo(v.id);
 }
-function hidePlayer() { frame.src = ""; player.classList.remove("open"); }
+function hidePlayer() {
+  pending = null;
+  try { if (yt) yt.stopVideo(); } catch (e) {}
+  player.classList.remove("open");
+}
 function closePlayer() {
   if (history.state && history.state.player) history.back();
   else hidePlayer();
