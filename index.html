@@ -238,6 +238,8 @@ function todayPicks() {
 }
 
 // ── 화면 그리기 ──
+  const ORDER = {};
+function orderKey(id) { if (!(id in ORDER)) ORDER[id] = Math.random(); return ORDER[id]; }
 function makeCard(v) {
   const card = el("div", "card");
   const thumb = el("div", "thumb");
@@ -275,7 +277,7 @@ function render() {
     return;
   }
 
-  const list = VIDEOS.filter(matches);
+  const list = VIDEOS.filter(matches).sort((a, b) => orderKey(a.id) - orderKey(b.id));
   bar.append(el("span", "count", `${list.length}개 영상`));
   const btns = el("div", "bbtns");
   const rp = el("button", "bbtn", "🎲 랜덤 재생");
