@@ -38,17 +38,18 @@
   .tags { font-size:13px; color:var(--sub); }
   .msg { grid-column:1/-1; padding:40px 0; text-align:center; color:var(--sub); }
 
-  .player { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.95); display:none; flex-direction:column; justify-content:center; align-items:center; z-index:10; }
+  /* ── 재생 화면 ── */
+  .player { position:fixed; top:0; right:0; bottom:0; left:0; background:#000; display:none; flex-direction:column; z-index:10; color:#fff; }
   .player.open { display:flex; }
-  .ptop { position:absolute; top:0; left:0; right:0; padding:14px 16px; }
-  .back { background:rgba(255,255,255,.15); border:0; color:#fff; font-size:17px; padding:10px 16px; border-radius:10px; cursor:pointer; }
-  .player iframe, #frame { width:100%; height:auto; max-width:1100px; aspect-ratio:16/9; border:0; }
-  .player.vertical iframe, .player.vertical #frame { width:auto; height:72vh; max-width:100%; aspect-ratio:9/16; }
-  .pbottom { padding:14px 16px; color:#fff; text-align:center; }
-  #ptitle { font-size:16px; margin-bottom:12px; }
-  .pbtns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
-  .pbtn { background:rgba(255,255,255,.15); color:#fff; border:0; padding:11px 18px; border-radius:10px; font-size:15px; cursor:pointer; }
-  .applink { display:inline-block; background:#fff; color:#111; text-decoration:none; padding:11px 18px; border-radius:10px; font-size:15px; }
+  .ptop, .pctrl { display:flex; align-items:center; padding:10px 12px; flex:none; }
+  .ptop > * + *, .pctrl > * + * { margin-left:8px; }
+  #ptitle { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:16px; }
+  .pvideo { flex:1; min-height:0; position:relative; }
+  .pvideo iframe, #frame { position:absolute; top:0; left:0; width:100%; height:100%; border:0; }
+  .back, .pbtn { background:rgba(255,255,255,.15); border:0; color:#fff; font-size:16px; padding:10px 14px; border-radius:10px; cursor:pointer; white-space:nowrap; flex:none; }
+  .applink { display:inline-block; background:#fff; color:#111; text-decoration:none; padding:10px 14px; border-radius:10px; font-size:15px; white-space:nowrap; flex:none; }
+  .ptime { font-size:15px; min-width:48px; text-align:center; flex:none; }
+  #seek { flex:1; min-width:0; height:32px; }
 
   .modal { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
   .modal.open { display:flex; }
@@ -69,8 +70,6 @@
   @supports not (aspect-ratio: 16/9) {
     .thumb { height:0; padding-top:56.25%; }
     .thumb img { position:absolute; top:0; left:0; }
-    .player iframe, #frame { width:100vw; height:56.25vw; max-height:70vh; }
-    .player.vertical iframe, .player.vertical #frame { width:40.5vh; height:72vh; }
   }
 </style>
 </head>
@@ -96,14 +95,20 @@
 <div id="foot"></div>
 
 <div class="player" id="player">
-  <div class="ptop"><button class="back" id="back">← 목록으로</button></div>
-  <div id="frame"></div>
-  <div class="pbottom">
+  <div class="ptop">
+    <button class="back" id="back">← 목록으로</button>
     <div id="ptitle"></div>
-    <div class="pbtns">
-      <button class="pbtn" id="ccBtn">자막 꺼짐</button>
-      <a class="applink" id="plink">유튜브 앱에서 보기</a>
-    </div>
+    <button class="pbtn" id="ccBtn">자막 꺼짐</button>
+    <a class="applink" id="plink">유튜브 앱</a>
+  </div>
+  <div class="pvideo"><div id="frame"></div></div>
+  <div class="pctrl">
+    <button class="pbtn" id="ppBtn">일시정지</button>
+    <button class="pbtn" id="rwBtn">-10초</button>
+    <span class="ptime" id="tCur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0">
+    <span class="ptime" id="tDur">0:00</span>
+    <button class="pbtn" id="fwBtn">+10초</button>
   </div>
 </div>
 
@@ -426,9 +431,10 @@ $("editBtn").onclick = () => {
   $("editBtn").textContent = on ? "완료" : "편집";
 };
 
-// ── 재생 (유튜브 플레이어 + 자막 끄기) ──
+// ── 재생 (유튜브 플레이어 + 자체 컨트롤) ──
 let yt = null, apiReady = false, pending = null;
 let ccOn = read("cc") === "on";
+let ticker = null, seeking = false;
 
 function applyCC() {
   if (!yt) return;
@@ -444,16 +450,63 @@ $("ccBtn").onclick = () => {
   updateCCBtn(); applyCC();
 };
 
+function fmt(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  const mm = h ? (m < 10 ? "0" + m : m) : m;
+  return (h ? h + ":" : "") + mm + ":" + (r < 10 ? "0" + r : r);
+}
+function dur() { try { return yt.getDuration() || 0; } catch (e) { return 0; } }
+function cur() { try { return yt.getCurrentTime() || 0; } catch (e) { return 0; } }
+
+function tick() {
+  if (!yt) return;
+  const d = dur();
+  $("tDur").textContent = fmt(d);
+  if (!seeking) {
+    const c = cur();
+    $("tCur").textContent = fmt(c);
+    $("seek").value = d ? Math.round(c / d * 1000) : 0;
+  }
+}
+function resetCtrl() {
+  $("tCur").textContent = "0:00"; $("tDur").textContent = "0:00";
+  $("seek").value = 0; $("ppBtn").textContent = "일시정지";
+}
+function setPP(playing) { $("ppBtn").textContent = playing ? "일시정지" : "재생"; }
+
+$("ppBtn").onclick = () => {
+  if (!yt) return;
+  try {
+    if (yt.getPlayerState() === 1) yt.pauseVideo();
+    else yt.playVideo();
+  } catch (e) {}
+};
+$("rwBtn").onclick = () => { if (yt) { yt.seekTo(Math.max(0, cur() - 10), true); tick(); } };
+$("fwBtn").onclick = () => { if (yt) { yt.seekTo(Math.min(dur(), cur() + 10), true); tick(); } };
+$("seek").addEventListener("input", () => {
+  seeking = true;
+  $("tCur").textContent = fmt($("seek").value / 1000 * dur());
+});
+$("seek").addEventListener("change", () => {
+  if (yt) yt.seekTo($("seek").value / 1000 * dur(), true);
+  seeking = false;
+});
+
 function loadVideo(id) {
   if (yt) { yt.loadVideoById(id); return; }
   if (!apiReady) { pending = id; return; }
   yt = new YT.Player("frame", {
     videoId: id,
     width: "100%", height: "100%",
-    playerVars: { autoplay:1, playsinline:1, rel:0, cc_load_policy: ccOn ? 1 : 0 },
+    playerVars: { autoplay:1, playsinline:1, rel:0, controls:0, cc_load_policy: ccOn ? 1 : 0 },
     events: {
-      onReady: e => { e.target.playVideo(); applyCC(); },
-      onStateChange: e => { if (e.data === 1) { applyCC(); setTimeout(applyCC, 800); } },
+      onReady: e => { e.target.playVideo(); applyCC(); tick(); },
+      onStateChange: e => {
+        setPP(e.data === 1 || e.data === 3);
+        if (e.data === 1) { applyCC(); setTimeout(applyCC, 800); }
+        tick();
+      },
     },
   });
 }
@@ -470,12 +523,16 @@ function play(v) {
   $("ptitle").textContent = v.title;
   $("plink").href = v.short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`;
   updateCCBtn();
+  resetCtrl();
   player.classList.add("open");
   history.pushState({ player:true }, "");
   loadVideo(v.id);
+  clearInterval(ticker);
+  ticker = setInterval(tick, 500);
 }
 function hidePlayer() {
   pending = null;
+  clearInterval(ticker); ticker = null;
   try { if (yt) yt.stopVideo(); } catch (e) {}
   player.classList.remove("open");
 }
@@ -486,7 +543,6 @@ function closePlayer() {
 
 window.addEventListener("popstate", hidePlayer);
 $("back").onclick = closePlayer;
-player.addEventListener("click", e => { if (e.target === player) closePlayer(); });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { if (player.classList.contains("open")) closePlayer(); else closeForm(); }
 });
