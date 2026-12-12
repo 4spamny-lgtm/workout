@@ -1,16 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  
-  <script>
-window.onerror = function (msg, src, line, col) {
-  alert('에러: ' + msg + '\n줄: ' + line + ':' + col);
-};
-window.addEventListener('unhandledrejection', function (e) {
-  alert('Promise 에러: ' + (e.reason && e.reason.message || e.reason));
-});
-</script>
-  
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -48,7 +38,7 @@ window.addEventListener('unhandledrejection', function (e) {
   .tags { font-size:13px; color:var(--sub); }
   .msg { grid-column:1/-1; padding:40px 0; text-align:center; color:var(--sub); }
 
-  .player { position:fixed; inset:0; background:rgba(0,0,0,.95); display:none; flex-direction:column; justify-content:center; align-items:center; z-index:10; }
+  .player { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.95); display:none; flex-direction:column; justify-content:center; align-items:center; z-index:10; }
   .player.open { display:flex; }
   .ptop { position:absolute; top:0; left:0; right:0; padding:14px 16px; }
   .back { background:rgba(255,255,255,.15); border:0; color:#fff; font-size:17px; padding:10px 16px; border-radius:10px; cursor:pointer; }
@@ -60,7 +50,7 @@ window.addEventListener('unhandledrejection', function (e) {
   .pbtn { background:rgba(255,255,255,.15); color:#fff; border:0; padding:11px 18px; border-radius:10px; font-size:15px; cursor:pointer; }
   .applink { display:inline-block; background:#fff; color:#111; text-decoration:none; padding:11px 18px; border-radius:10px; font-size:15px; }
 
-  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  .modal { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
   .modal.open { display:flex; }
   .sheet { background:#fff; width:100%; max-width:520px; border-radius:18px 18px 0 0; padding:18px 16px 24px; max-height:90vh; overflow:auto; }
   @media (min-width:600px) { .modal { align-items:center; } .sheet { border-radius:18px; } }
@@ -74,6 +64,14 @@ window.addEventListener('unhandledrejection', function (e) {
   .save { background:var(--accent); color:#fff; }
   .save:disabled { opacity:.5; }
   .cancel { background:#eee; color:var(--ink); }
+
+  /* 구형 WebView(Fire 태블릿 Fully 등)용 대체 규칙 */
+  @supports not (aspect-ratio: 16/9) {
+    .thumb { height:0; padding-top:56.25%; }
+    .thumb img { position:absolute; top:0; left:0; }
+    .player iframe, #frame { width:100vw; height:56.25vw; max-height:70vh; }
+    .player.vertical iframe, .player.vertical #frame { width:40.5vh; height:72vh; }
+  }
 </style>
 </head>
 <body>
@@ -248,7 +246,7 @@ function todayPicks() {
 }
 
 // ── 화면 그리기 ──
-  const ORDER = {};
+const ORDER = {};
 function orderKey(id) { if (!(id in ORDER)) ORDER[id] = Math.random(); return ORDER[id]; }
 function makeCard(v) {
   const card = el("div", "card");
