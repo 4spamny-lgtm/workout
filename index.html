@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+  
+  <script>
+window.onerror = function (msg, src, line, col) {
+  alert('에러: ' + msg + '\n줄: ' + line + ':' + col);
+};
+window.addEventListener('unhandledrejection', function (e) {
+  alert('Promise 에러: ' + (e.reason && e.reason.message || e.reason));
+});
+</script>
+  
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
