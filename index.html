@@ -6,7 +6,8 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>오늘의 운동</title>
 <style>
-  :root { --bg:#f6f5f2; --card:#fff; --ink:#222; --sub:#777; --accent:#2f7d5b; --danger:#d64545; }
+  /* ▼ 테마 색은 --accent 한 곳만 바꾸면 돼요 */
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#222; --sub:#777; --accent:#3b5bdb; --danger:#d64545; --work:#d9480f; --rest:#2b5f9e; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); }
   header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:20px 16px 4px; }
@@ -15,11 +16,11 @@
   .hbtn, .bbtn { border:1px solid #ddd; background:#fff; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer; color:var(--ink); white-space:nowrap; }
   .hbtn.on { background:var(--danger); border-color:var(--danger); color:#fff; }
   #timerBtn { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  .filters { position:sticky; top:0; background:var(--bg); padding:8px 16px 10px; z-index:5; }
-  .search { width:100%; padding:11px 14px; border:1px solid #ddd; border-radius:12px; font-size:16px; background:#fff; margin-bottom:6px; -webkit-appearance:none; appearance:none; }
-  .row { display:flex; gap:6px; overflow-x:auto; padding:3px 0; scrollbar-width:none; }
+  .filters { position:sticky; top:0; background:var(--bg); padding:8px 16px 8px; z-index:5; }
+  .search { width:100%; padding:9px 14px; border:1px solid #ddd; border-radius:12px; font-size:16px; background:#fff; margin-bottom:4px; -webkit-appearance:none; appearance:none; }
+  .row { display:flex; gap:6px; overflow-x:auto; padding:2px 0; scrollbar-width:none; }
   .row::-webkit-scrollbar { display:none; }
-  .chip { flex:none; border:1px solid #ddd; background:#fff; border-radius:999px; padding:8px 14px; font-size:15px; cursor:pointer; color:var(--ink); }
+  .chip { flex:none; border:1px solid #ddd; background:#fff; border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; color:var(--ink); }
   .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 16px 12px; min-height:20px; }
   .bar h2 { margin:0; font-size:19px; }
@@ -31,8 +32,10 @@
   .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .dur { position:absolute; right:8px; bottom:8px; background:rgba(0,0,0,.75); color:#fff; font-size:13px; padding:3px 7px; border-radius:5px; }
   .badge { position:absolute; left:8px; bottom:8px; background:#e62117; color:#fff; font-size:12px; padding:3px 7px; border-radius:5px; }
-  .del { position:absolute; top:8px; right:8px; background:var(--danger); color:#fff; border:0; border-radius:8px; padding:7px 12px; font-size:14px; cursor:pointer; display:none; }
-  body.editing .del { display:block; }
+  .del, .edit { position:absolute; top:8px; color:#fff; border:0; border-radius:8px; padding:7px 12px; font-size:14px; cursor:pointer; display:none; }
+  .del { right:8px; background:var(--danger); }
+  .edit { left:8px; background:var(--ink); }
+  body.editing .del, body.editing .edit { display:block; }
   body.editing .card { outline:2px dashed #e5b4b4; }
   .info { padding:10px 12px 12px; }
   .title { font-size:16px; line-height:1.35; margin:0 0 6px; font-weight:600; }
@@ -55,8 +58,8 @@
   /* ── 인터벌 타이머 화면 ── */
   .timer { position:fixed; top:0; right:0; bottom:0; left:0; background:#222; color:#fff; display:none; flex-direction:column; z-index:15; }
   .timer.open { display:flex; }
-  .timer.work { background:var(--accent); }
-  .timer.rest { background:#2b5f9e; }
+  .timer.work { background:var(--work); }
+  .timer.rest { background:var(--rest); }
   .ttop { display:flex; align-items:center; padding:10px 12px; flex:none; }
   .ttop b { margin-left:12px; font-size:17px; }
   .tsetup { flex:1; overflow:auto; padding:8px 16px 24px; width:100%; max-width:520px; margin:0 auto; }
@@ -178,7 +181,7 @@
 
 <div class="modal" id="modal">
   <div class="sheet">
-    <h2>영상 추가</h2>
+    <h2 id="formTitle">영상 추가</h2>
     <label>유튜브 링크</label>
     <input id="fLink" placeholder="공유 링크 붙여넣기 (쇼츠도 가능)" inputmode="url" autocomplete="off">
     <label>제목</label>
@@ -338,9 +341,11 @@ function makeCard(v) {
   thumb.append(img);
   if (v.short) thumb.append(el("span", "badge", "쇼츠"));
   if (v.min) thumb.append(el("span", "dur", `약 ${v.min}분`));
+  const edit = el("button", "edit", "수정");
+  edit.onclick = e => { e.stopPropagation(); openForm(v); };
   const del = el("button", "del", "삭제");
   del.onclick = e => { e.stopPropagation(); removeVideo(v); };
-  thumb.append(del);
+  thumb.append(edit, del);
   const info = el("div", "info");
   info.append(el("p", "title", v.title));
   const tagText = v.tags.map(t => "#" + t).join(" ");
@@ -395,17 +400,6 @@ function setVideos(list) {
   VIDEOS = normalize(list);
   store("videos2", JSON.stringify(list));
   renderFilters(); render();
-  // 확인용 표시 (원인 찾은 뒤 지워도 됨)
-  let dbg = $("dbg");
-  if (!dbg) {
-    dbg = el("div"); dbg.id = "dbg";
-    dbg.style.cssText = "padding:0 16px 20px;color:#999;font-size:12px;";
-    document.body.appendChild(dbg);
-  }
-  dbg.textContent = "확인용 v3 · 받은 영상 " + list.length +
-    " · tag 칸 " + (list.length && "tag" in list[0] ? "있음" : "없음") +
-    " · 태그 달린 영상 " + list.filter(v => v.tag).length +
-    " · 화면 태그 " + allTags().length;
 }
 
 async function load() {
@@ -462,8 +456,8 @@ async function removeVideo(v) {
   } catch (e) { alert("삭제하지 못했어요. 인터넷 연결을 확인해 주세요."); }
 }
 
-// ── 추가 화면 ──
-const form = { parts:new Set(), tags:new Set(), level:"" };
+// ── 추가 / 수정 화면 ──
+const form = { parts:new Set(), tags:new Set(), level:"", editId:null };
 
 function renderForm() {
   const pw = $("fParts"); pw.innerHTML = "";
@@ -486,9 +480,18 @@ function renderForm() {
   });
 }
 
-function openForm() {
-  form.parts = new Set(); form.tags = new Set(); form.level = "";
-  ["fLink","fTitle","fNewPart","fNewTag","fMin"].forEach(i => $(i).value = "");
+// v를 넘기면 수정, 안 넘기면 새로 추가
+function openForm(v) {
+  form.editId = v ? v.id : null;
+  form.parts = new Set(v ? v.parts : []);
+  form.tags = new Set(v ? v.tags : []);
+  form.level = v ? v.level : "";
+  $("formTitle").textContent = v ? "영상 수정" : "영상 추가";
+  $("fLink").value = v ? (v.short ? "https://youtube.com/shorts/" : "https://youtu.be/") + v.id : "";
+  $("fLink").disabled = !!v;
+  $("fTitle").value = v ? v.title : "";
+  $("fNewPart").value = ""; $("fNewTag").value = "";
+  $("fMin").value = v && v.min ? v.min : "";
   $("status").textContent = "";
   renderForm();
   $("modal").classList.add("open");
@@ -496,33 +499,46 @@ function openForm() {
 function closeForm() { $("modal").classList.remove("open"); }
 
 $("saveBtn").onclick = async () => {
+  const editing = form.editId;
   const link = $("fLink").value.trim();
-  const id = getId(link);
-  if (!/^[\w-]{11}$/.test(id)) { $("status").textContent = "유튜브 링크를 확인해 주세요."; return; }
-  if (VIDEOS.some(v => v.id === id)) { $("status").textContent = "이미 목록에 있는 영상이에요."; return; }
+  if (!editing) {
+    const id = getId(link);
+    if (!/^[\w-]{11}$/.test(id)) { $("status").textContent = "유튜브 링크를 확인해 주세요."; return; }
+    if (VIDEOS.some(v => v.id === id)) { $("status").textContent = "이미 목록에 있는 영상이에요."; return; }
+  }
   const parts = [...form.parts];
   $("fNewPart").value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
     .forEach(p => { if (!parts.includes(p)) parts.push(p); });
   const tags = [...form.tags];
   splitTags($("fNewTag").value).forEach(t => { if (!tags.includes(t)) tags.push(t); });
+  const minVal = parseInt($("fMin").value) || "";
   const video = {
-    link,
     title: $("fTitle").value.trim(),
     part: parts.join(", "),
     tag: tags.join(", "),
-    min: parseInt($("fMin").value) || "",
     level: form.level,
   };
+  let body;
+  if (editing) {
+    // 시간은 바꿨을 때만 보냄 (시트에 적어둔 메모를 덮어쓰지 않도록)
+    const orig = VIDEOS.find(v => v.id === editing);
+    if (!orig || minVal !== (orig.min || "")) video.min = minVal;
+    body = { action:"update", id:editing, video };
+  } else {
+    video.link = link; video.min = minVal;
+    body = { action:"add", video };
+  }
   $("status").textContent = ""; $("saveBtn").disabled = true; $("saveBtn").textContent = "저장 중…";
   try {
-    const data = await send({ action:"add", video });
+    const data = await send(body);
     if (data && data.ok) { setVideos(data.videos); closeForm(); }
+    else if (data && data.error === "action") $("status").textContent = "스크립트가 예전 버전이에요. Apps Script의 배포 관리에서 새 버전으로 배포해 주세요.";
     else if (data) $("status").textContent = "저장하지 못했어요.";
   } catch (e) { $("status").textContent = "저장하지 못했어요. 인터넷 연결을 확인해 주세요."; }
   $("saveBtn").disabled = false; $("saveBtn").textContent = "저장";
 };
 
-$("addBtn").onclick = openForm;
+$("addBtn").onclick = () => openForm();
 $("cancelBtn").onclick = closeForm;
 $("modal").addEventListener("click", e => { if (e.target === $("modal")) closeForm(); });
 $("editBtn").onclick = () => {
