@@ -417,13 +417,16 @@ async function load() {
     if (!data.ok) throw new Error();
     loaded = true;
     setVideos(data.videos);
-  } catch (e) {
+    } catch (e) {
     loaded = true;
     if (!VIDEOS.length) {
       grid.innerHTML = "";
       grid.appendChild(el("div", "msg", "목록을 불러오지 못했어요. API_URL을 확인해 주세요."));
     }
-  }
+    const warn = el("div", "", "최신 목록을 못 받아 저장된 목록을 보여주는 중이에요: " + e);
+    warn.style.cssText = "margin:0 16px 10px;padding:10px 12px;border-radius:10px;background:#fde8e8;color:#d64545;font-size:14px;";
+    grid.parentNode.insertBefore(warn, grid);
+  }}
 }
 
 function getPin() {
