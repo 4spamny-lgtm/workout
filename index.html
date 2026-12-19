@@ -14,6 +14,7 @@
   .hbtns, .bbtns { display:flex; gap:6px; }
   .hbtn, .bbtn { border:1px solid #ddd; background:#fff; border-radius:10px; padding:8px 10px; font-size:15px; cursor:pointer; color:var(--ink); white-space:nowrap; }
   .hbtn.on { background:var(--danger); border-color:var(--danger); color:#fff; }
+  #timerBtn { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   .filters { position:sticky; top:0; background:var(--bg); padding:8px 16px 10px; z-index:5; }
   .search { width:100%; padding:11px 14px; border:1px solid #ddd; border-radius:12px; font-size:16px; background:#fff; margin-bottom:6px; -webkit-appearance:none; appearance:none; }
   .row { display:flex; gap:6px; overflow-x:auto; padding:3px 0; scrollbar-width:none; }
@@ -66,13 +67,23 @@
   .trun { flex:1; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; }
   .timer.running .trun { display:flex; }
   .timer.running .tsetup { display:none; }
-  .tphase { font-size:32px; font-weight:700; }
-  .tnum { font-size:30vw; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
-  .tset { font-size:20px; opacity:.85; }
+  .tphase { font-size:13vw; font-weight:700; }
+  .tnum { font-size:40vw; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  .tset { font-size:7vw; opacity:.85; }
   .tbtns { display:flex; margin-top:28px; }
   .tbtns > * + * { margin-left:10px; }
   .tbtns .pbtn { font-size:18px; padding:14px 22px; }
-  @media (min-width:600px) { .tnum { font-size:180px; } }
+  @media (min-width:600px) {
+    .tphase { font-size:72px; }
+    .tnum { font-size:260px; }
+    .tset { font-size:34px; }
+  }
+  @media (max-height:500px) {
+    .tphase { font-size:12vh; }
+    .tnum { font-size:40vh; }
+    .tset { font-size:6vh; }
+    .tbtns { margin-top:10px; }
+  }
 
   .modal { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
   .modal.open { display:flex; }
@@ -94,26 +105,6 @@
     .thumb { height:0; padding-top:56.25%; }
     .thumb img { position:absolute; top:0; left:0; }
   }
-
-    /* 타이머 버튼 강조 */
-  #timerBtn { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-
-  /* 타이머 화면 글씨 키우기 */
-  .tphase { font-size:13vw; }
-  .tnum { font-size:40vw; line-height:1; }
-  .tset { font-size:7vw; }
-  @media (min-width:600px) {
-    .tphase { font-size:72px; }
-    .tnum { font-size:260px; }
-    .tset { font-size:34px; }
-  }
-  @media (max-height:500px) {
-    .tphase { font-size:12vh; }
-    .tnum { font-size:40vh; }
-    .tset { font-size:6vh; }
-    .tbtns { margin-top:10px; }
-  }
-  
 </style>
 </head>
 <body>
@@ -404,6 +395,17 @@ function setVideos(list) {
   VIDEOS = normalize(list);
   store("videos2", JSON.stringify(list));
   renderFilters(); render();
+  // 확인용 표시 (원인 찾은 뒤 지워도 됨)
+  let dbg = $("dbg");
+  if (!dbg) {
+    dbg = el("div"); dbg.id = "dbg";
+    dbg.style.cssText = "padding:0 16px 20px;color:#999;font-size:12px;";
+    document.body.appendChild(dbg);
+  }
+  dbg.textContent = "확인용 v3 · 받은 영상 " + list.length +
+    " · tag 칸 " + (list.length && "tag" in list[0] ? "있음" : "없음") +
+    " · 태그 달린 영상 " + list.filter(v => v.tag).length +
+    " · 화면 태그 " + allTags().length;
 }
 
 async function load() {
@@ -412,12 +414,12 @@ async function load() {
     if (cached) { VIDEOS = normalize(cached); renderFilters(); render(); }
   } catch (e) {}
   try {
-    const res = await fetch(API_URL, { cache:"no-store" });
+    const res = await fetch(API_URL + "?t=" + Date.now(), { cache:"no-store" });
     const data = await res.json();
     if (!data.ok) throw new Error();
     loaded = true;
     setVideos(data.videos);
-    } catch (e) {
+  } catch (e) {
     loaded = true;
     if (!VIDEOS.length) {
       grid.innerHTML = "";
