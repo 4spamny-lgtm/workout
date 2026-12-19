@@ -94,6 +94,26 @@
     .thumb { height:0; padding-top:56.25%; }
     .thumb img { position:absolute; top:0; left:0; }
   }
+
+    /* 타이머 버튼 강조 */
+  #timerBtn { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+
+  /* 타이머 화면 글씨 키우기 */
+  .tphase { font-size:13vw; }
+  .tnum { font-size:40vw; line-height:1; }
+  .tset { font-size:7vw; }
+  @media (min-width:600px) {
+    .tphase { font-size:72px; }
+    .tnum { font-size:260px; }
+    .tset { font-size:34px; }
+  }
+  @media (max-height:500px) {
+    .tphase { font-size:12vh; }
+    .tnum { font-size:40vh; }
+    .tset { font-size:6vh; }
+    .tbtns { margin-top:10px; }
+  }
+  
 </style>
 </head>
 <body>
